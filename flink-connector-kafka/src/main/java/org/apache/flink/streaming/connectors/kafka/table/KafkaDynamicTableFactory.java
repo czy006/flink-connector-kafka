@@ -28,6 +28,7 @@ import org.apache.flink.configuration.ReadableConfig;
 import org.apache.flink.connector.base.DeliveryGuarantee;
 import org.apache.flink.connector.kafka.sink.KafkaPartitioner;
 import org.apache.flink.connector.kafka.source.KafkaSourceOptions;
+import org.apache.flink.connector.kafka.util.ResolvedSchemaUtils;
 import org.apache.flink.streaming.connectors.kafka.config.BoundedMode;
 import org.apache.flink.streaming.connectors.kafka.config.StartupMode;
 import org.apache.flink.streaming.connectors.kafka.internals.KafkaTopicPartition;
@@ -66,6 +67,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.apache.flink.streaming.connectors.kafka.table.KafkaConnectorOptions.DELIVERY_GUARANTEE;
+import static org.apache.flink.streaming.connectors.kafka.table.KafkaConnectorOptions.DYNAMIC_TOPIC_SOURCE_FIELD;
 import static org.apache.flink.streaming.connectors.kafka.table.KafkaConnectorOptions.KEY_FIELDS;
 import static org.apache.flink.streaming.connectors.kafka.table.KafkaConnectorOptions.KEY_FIELDS_PREFIX;
 import static org.apache.flink.streaming.connectors.kafka.table.KafkaConnectorOptions.KEY_FORMAT;
@@ -139,6 +141,7 @@ public class KafkaDynamicTableFactory
         options.add(VALUE_FIELDS_INCLUDE);
         options.add(TOPIC);
         options.add(TOPIC_PATTERN);
+        options.add(DYNAMIC_TOPIC_SOURCE_FIELD);
         options.add(PROPS_GROUP_ID);
         options.add(SCAN_STARTUP_MODE);
         options.add(SCAN_STARTUP_SPECIFIC_OFFSETS);
@@ -270,7 +273,8 @@ public class KafkaDynamicTableFactory
         final String keyPrefix = tableOptions.getOptional(KEY_FIELDS_PREFIX).orElse(null);
 
         final Integer parallelism = tableOptions.getOptional(SINK_PARALLELISM).orElse(null);
-
+        final String dynamicTopicFiled =
+                tableOptions.getOptional(DYNAMIC_TOPIC_SOURCE_FIELD).orElse(null);
         return createKafkaTableSink(
                 physicalDataType,
                 keyEncodingFormat.orElse(null),
@@ -280,6 +284,7 @@ public class KafkaDynamicTableFactory
                 keyPrefix,
                 getTopics(tableOptions),
                 getTopicPattern(tableOptions),
+                ResolvedSchemaUtils.getDynamicTopicFiledIndex(context, dynamicTopicFiled),
                 getKafkaProperties(context.getCatalogTable().getOptions()),
                 getFlinkKafkaPartitioner(tableOptions, context.getClassLoader()).orElse(null),
                 deliveryGuarantee,
@@ -426,6 +431,7 @@ public class KafkaDynamicTableFactory
             @Nullable String keyPrefix,
             @Nullable List<String> topics,
             @Nullable Pattern topicPattern,
+            @Nullable Integer dynamicTopicFiledIndex,
             Properties properties,
             KafkaPartitioner<RowData> partitioner,
             DeliveryGuarantee deliveryGuarantee,
@@ -441,6 +447,7 @@ public class KafkaDynamicTableFactory
                 keyPrefix,
                 topics,
                 topicPattern,
+                dynamicTopicFiledIndex,
                 properties,
                 partitioner,
                 deliveryGuarantee,

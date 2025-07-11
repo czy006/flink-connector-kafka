@@ -15,6 +15,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Properties;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -22,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Tests for {@link DynamicKafkaRecordSerializationSchema}. */
-public class DynamicKafkaRecordSerializationSchemaTest extends TestLogger {
+public class DynamicKafkaTopicSelectorTest extends TestLogger {
     private static final List<String> MULTIPLE_TOPICS = Arrays.asList("topic1", "topic2");
     private static final String SINGLE_TOPIC = "topic";
     private static final Pattern TOPIC_PATTERN = Pattern.compile("topic*");
@@ -110,7 +111,9 @@ public class DynamicKafkaRecordSerializationSchemaTest extends TestLogger {
                 topicPattern,
                 null,
                 null,
+                null,
                 serializationSchema,
+                new Properties(),
                 new RowData.FieldGetter[] {r -> r.getString(0)},
                 new RowData.FieldGetter[] {r -> r.getString(0)},
                 true,

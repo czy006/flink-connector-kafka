@@ -1294,6 +1294,7 @@ public class KafkaDynamicTableFactoryTest {
                 keyPrefix,
                 topics,
                 topicPattern,
+                null,
                 properties,
                 partitioner,
                 deliveryGuarantee,

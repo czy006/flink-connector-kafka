@@ -896,6 +896,7 @@ public class UpsertKafkaDynamicTableFactoryTest extends TestLogger {
                 keyPrefix,
                 topics,
                 topicPattern,
+                null,
                 properties,
                 null,
                 deliveryGuarantee,

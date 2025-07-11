@@ -19,6 +19,7 @@ package org.apache.flink.streaming.connectors.kafka.table;
 
 import org.apache.flink.annotation.Internal;
 import org.apache.flink.api.common.serialization.SerializationSchema;
+import org.apache.flink.connector.kafka.sink.DynamicKafkaTopicSelector;
 import org.apache.flink.connector.kafka.sink.KafkaPartitioner;
 import org.apache.flink.connector.kafka.sink.KafkaRecordSerializationSchema;
 import org.apache.flink.connector.kafka.sink.KafkaSink;
@@ -35,6 +36,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -46,11 +48,14 @@ class DynamicKafkaRecordSerializationSchema implements KafkaRecordSerializationS
 
     private final Set<String> topics;
     private final Pattern topicPattern;
+    private final Integer dynamicTopicFiledIndex;
+    private final DynamicKafkaTopicSelector topicSelector;
     private final KafkaPartitioner<RowData> partitioner;
     @Nullable private final SerializationSchema<RowData> keySerialization;
     private final SerializationSchema<RowData> valueSerialization;
     private final RowData.FieldGetter[] keyFieldGetters;
     private final RowData.FieldGetter[] valueFieldGetters;
+    private final Properties properties;
     private final boolean hasMetadata;
     private final int[] metadataPositions;
     private final boolean upsertMode;
@@ -59,9 +64,11 @@ class DynamicKafkaRecordSerializationSchema implements KafkaRecordSerializationS
     DynamicKafkaRecordSerializationSchema(
             @Nullable List<String> topics,
             @Nullable Pattern topicPattern,
+            @Nullable Integer dynamicTopicFiledIndex,
             @Nullable KafkaPartitioner<RowData> partitioner,
             @Nullable SerializationSchema<RowData> keySerialization,
             SerializationSchema<RowData> valueSerialization,
+            Properties properties,
             RowData.FieldGetter[] keyFieldGetters,
             RowData.FieldGetter[] valueFieldGetters,
             boolean hasMetadata,
@@ -82,9 +89,11 @@ class DynamicKafkaRecordSerializationSchema implements KafkaRecordSerializationS
             this.topics = null;
         }
         this.topicPattern = topicPattern;
+        this.dynamicTopicFiledIndex = dynamicTopicFiledIndex;
         this.partitioner = partitioner;
         this.keySerialization = keySerialization;
         this.valueSerialization = checkNotNull(valueSerialization);
+        this.properties = properties;
         this.keyFieldGetters = keyFieldGetters;
         this.valueFieldGetters = valueFieldGetters;
         this.hasMetadata = hasMetadata;
@@ -92,6 +101,7 @@ class DynamicKafkaRecordSerializationSchema implements KafkaRecordSerializationS
         this.upsertMode = upsertMode;
         // Cache results of topic pattern matches to avoid re-evaluating the pattern for each record
         this.topicPatternMatches = new HashMap<>();
+        this.topicSelector = new DynamicKafkaTopicSelector(properties, dynamicTopicFiledIndex);
     }
 
     @Override
@@ -171,11 +181,15 @@ class DynamicKafkaRecordSerializationSchema implements KafkaRecordSerializationS
     }
 
     private String getTargetTopic(RowData element) {
+        String targetTopic = topicSelector.apply(element);
+        if (targetTopic != null) {
+            return targetTopic;
+        }
         if (topics != null && topics.size() == 1) {
             // If topics is a singleton list, we only return the provided topic.
             return topics.stream().findFirst().get();
         }
-        final String targetTopic = readMetadata(element, KafkaDynamicSink.WritableMetadata.TOPIC);
+        targetTopic = readMetadata(element, KafkaDynamicSink.WritableMetadata.TOPIC);
         if (targetTopic == null) {
             throw new IllegalArgumentException(
                     "The topic of the sink record is not valid. Expected a single topic but no topic is set.");

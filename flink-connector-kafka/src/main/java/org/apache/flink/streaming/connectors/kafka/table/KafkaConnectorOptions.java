@@ -121,6 +121,14 @@ public class KafkaConnectorOptions {
                             "Topic name(s) to read data from when the table is used as source. It also supports topic list for source by separating topic by semicolon like 'topic-1;topic-2'. Note, only one of 'topic-pattern' and 'topic' can be specified for sources. "
                                     + "When the table is used as sink, the topic name is the topic to write data. It also supports topic list for sinks. The provided topic-list is treated as a allow list of valid values for the `topic` metadata column. If  a list is provided, for sink table, 'topic' metadata column is writable and must be specified.");
 
+    public static final ConfigOption<String> DYNAMIC_TOPIC_SOURCE_FIELD =
+            ConfigOptions.key("dynamic-topic-source-field")
+                    .stringType()
+                    .defaultValue(null)
+                    .withDescription(
+                            "target topic form source field,if can't send record or not have "
+                                    + "topic,will be send record to topic by default");
+
     public static final ConfigOption<String> TOPIC_PATTERN =
             ConfigOptions.key("topic-pattern")
                     .stringType()

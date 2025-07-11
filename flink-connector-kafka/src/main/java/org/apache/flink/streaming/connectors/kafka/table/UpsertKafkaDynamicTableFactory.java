@@ -24,6 +24,7 @@ import org.apache.flink.api.java.tuple.Tuple2;
 import org.apache.flink.configuration.ConfigOption;
 import org.apache.flink.configuration.Configuration;
 import org.apache.flink.configuration.ReadableConfig;
+import org.apache.flink.connector.kafka.util.ResolvedSchemaUtils;
 import org.apache.flink.streaming.connectors.kafka.config.StartupMode;
 import org.apache.flink.streaming.connectors.kafka.table.KafkaConnectorOptionsUtil.BoundedOptions;
 import org.apache.flink.table.api.ValidationException;
@@ -44,6 +45,9 @@ import org.apache.flink.table.factories.SerializationFormatFactory;
 import org.apache.flink.table.types.DataType;
 import org.apache.flink.types.RowKind;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.time.Duration;
 import java.util.Collections;
 import java.util.HashSet;
@@ -55,6 +59,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.apache.flink.streaming.connectors.kafka.table.KafkaConnectorOptions.DELIVERY_GUARANTEE;
+import static org.apache.flink.streaming.connectors.kafka.table.KafkaConnectorOptions.DYNAMIC_TOPIC_SOURCE_FIELD;
 import static org.apache.flink.streaming.connectors.kafka.table.KafkaConnectorOptions.KEY_FIELDS;
 import static org.apache.flink.streaming.connectors.kafka.table.KafkaConnectorOptions.KEY_FIELDS_PREFIX;
 import static org.apache.flink.streaming.connectors.kafka.table.KafkaConnectorOptions.KEY_FORMAT;
@@ -84,6 +89,7 @@ import static org.apache.flink.streaming.connectors.kafka.table.KafkaConnectorOp
 public class UpsertKafkaDynamicTableFactory
         implements DynamicTableSourceFactory, DynamicTableSinkFactory {
 
+    private static final Logger LOG = LoggerFactory.getLogger(UpsertKafkaDynamicTableFactory.class);
     public static final String IDENTIFIER = "upsert-kafka";
 
     @Override
@@ -105,6 +111,7 @@ public class UpsertKafkaDynamicTableFactory
         final Set<ConfigOption<?>> options = new HashSet<>();
         options.add(TOPIC);
         options.add(TOPIC_PATTERN);
+        options.add(DYNAMIC_TOPIC_SOURCE_FIELD);
         options.add(KEY_FIELDS_PREFIX);
         options.add(VALUE_FIELDS_INCLUDE);
         options.add(SINK_PARALLELISM);
@@ -198,12 +205,13 @@ public class UpsertKafkaDynamicTableFactory
         final Properties properties = getKafkaProperties(context.getCatalogTable().getOptions());
 
         Integer parallelism = tableOptions.get(SINK_PARALLELISM);
-
         int batchSize = tableOptions.get(SINK_BUFFER_FLUSH_MAX_ROWS);
         Duration batchInterval = tableOptions.get(SINK_BUFFER_FLUSH_INTERVAL);
         SinkBufferFlushMode flushMode =
                 new SinkBufferFlushMode(batchSize, batchInterval.toMillis());
 
+        final String dynamicTopicFiled =
+                tableOptions.getOptional(DYNAMIC_TOPIC_SOURCE_FIELD).orElse(null);
         // use {@link org.apache.kafka.clients.producer.internals.DefaultPartitioner}.
         // it will use hash partition if key is set else in round-robin behaviour.
         return new KafkaDynamicSink(
@@ -216,6 +224,7 @@ public class UpsertKafkaDynamicTableFactory
                 keyPrefix,
                 getTopics(tableOptions),
                 getTopicPattern(tableOptions),
+                ResolvedSchemaUtils.getDynamicTopicFiledIndex(context, dynamicTopicFiled),
                 properties,
                 null,
                 tableOptions.get(DELIVERY_GUARANTEE),

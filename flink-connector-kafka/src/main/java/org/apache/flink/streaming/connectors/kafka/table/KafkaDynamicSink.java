@@ -121,6 +121,9 @@ public class KafkaDynamicSink implements DynamicTableSink, SupportsWritingMetada
     /** The Kafka topic pattern of topics allowed to produce to. */
     protected final Pattern topicPattern;
 
+    /** dynamic send topic by field index. */
+    @Nullable protected final Integer dynamicTopicFiledIndex;
+
     /** Properties for the Kafka producer. */
     protected final Properties properties;
 
@@ -149,6 +152,7 @@ public class KafkaDynamicSink implements DynamicTableSink, SupportsWritingMetada
             @Nullable String keyPrefix,
             @Nullable List<String> topics,
             @Nullable Pattern topicPattern,
+            @Nullable Integer dynamicTopicFiledIndex,
             Properties properties,
             @Nullable KafkaPartitioner<RowData> partitioner,
             DeliveryGuarantee deliveryGuarantee,
@@ -173,6 +177,7 @@ public class KafkaDynamicSink implements DynamicTableSink, SupportsWritingMetada
         // Kafka-specific attributes
         this.topics = topics;
         this.topicPattern = topicPattern;
+        this.dynamicTopicFiledIndex = dynamicTopicFiledIndex;
         this.properties = checkNotNull(properties, "Properties must not be null.");
         this.partitioner = partitioner;
         this.deliveryGuarantee =
@@ -214,9 +219,11 @@ public class KafkaDynamicSink implements DynamicTableSink, SupportsWritingMetada
                                 new DynamicKafkaRecordSerializationSchema(
                                         topics,
                                         topicPattern,
+                                        dynamicTopicFiledIndex,
                                         partitioner,
                                         keySerialization,
                                         valueSerialization,
+                                        properties,
                                         getFieldGetters(physicalChildren, keyProjection),
                                         getFieldGetters(physicalChildren, valueProjection),
                                         hasMetadata(),
@@ -286,6 +293,7 @@ public class KafkaDynamicSink implements DynamicTableSink, SupportsWritingMetada
                         keyPrefix,
                         topics,
                         topicPattern,
+                        dynamicTopicFiledIndex,
                         properties,
                         partitioner,
                         deliveryGuarantee,
